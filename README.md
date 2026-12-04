@@ -150,22 +150,29 @@ Basic information about the project. `channels` and `platforms` are inherited by
 [devenv]
 exclude-newer = "2025-01-01"
 
-[devenv.exclude-newer-overrides]
-deps = "0d"
+[devenv.exclude-newer-exemptions]
+deps = "*"
 
-[devenv.pypi-exclude-newer-overrides]
-some-internal-package = "0d"
+[devenv.pypi-exclude-newer-exemptions]
+some-internal-package = "*"
 ```
 
 Optional date cutoff for the package resolver: excludes conda/PyPI packages newer than the given
 date or duration, e.g. `"7d"` or `"2025-06-01T00:00:00Z"`. Propagates downstream; the most-downstream
 project that sets `exclude-newer` wins.
 
-`exclude-newer-overrides` and `pypi-exclude-newer-overrides` let individual conda/PyPI packages
-override the workspace-wide cutoff, which is useful to whitelist internal packages (such as `deps`
-above) for immediate updates while keeping third-party packages pinned. They are written to the
-`[exclude-newer]` and `[pypi-exclude-newer]` tables in `pixi.toml`. Overrides are merged across the
-workspace; for a given package, the most-downstream project that sets it wins.
+`exclude-newer-exemptions` and `pypi-exclude-newer-exemptions` exempt conda/PyPI releases matching a
+version spec from the cutoff: `"*"` whitelists internal packages (such as `deps` above) for immediate
+updates while keeping third-party packages pinned. Conda exemptions also take narrower specs such as
+`"==1.2.3"`, while PyPI ones only take `"*"`. They are written to the `exemptions` of
+`[workspace.exclude-newer]` and `[workspace.pypi-exclude-newer]` in `pixi.toml`, which requires
+pixi >= 0.84. Conda exemptions require `exclude-newer` to be set, while a PyPI cutoff set directly in
+`pixi.toml` is kept. Exemptions are merged across the workspace; for a given package, the most-downstream
+project that sets it wins.
+
+The `exclude-newer-overrides` and `pypi-exclude-newer-overrides` of pixi-devenv 1.1 are no longer
+supported, as pixi deprecated per-package cutoffs: replace a `"0d"` override with a `"*"` exemption. Other
+durations have no equivalent: constrain the dependency instead.
 
 
 ```toml
