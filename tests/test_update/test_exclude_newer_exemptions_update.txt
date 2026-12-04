@@ -1,0 +1,17 @@
+
+[workspace]
+name = "a" # Managed by devenv
+channels = ["conda-forge"] # Managed by devenv
+platforms = ["linux-64"] # Managed by devenv
+
+[workspace.exclude-newer] # Managed by devenv
+cutoff = "7d"
+
+[workspace.exclude-newer.exemptions] # Managed by devenv
+deps = "*" # From: bootstrap
+
+[environments]
+default = []
+
+[exclude-newer] # Managed by devenv
+openssl = "1d" # From: bootstrap

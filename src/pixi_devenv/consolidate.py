@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import string
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
@@ -105,6 +106,8 @@ def consolidate_devenv(workspace: Workspace) -> ConsolidatedProject:
     channels: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ()
     exclude_newer: str | None = None
+    exclude_newer_exemptions: dict[str, MergedExcludeNewer] = {}
+    pypi_exclude_newer_exemptions: dict[str, MergedExcludeNewer] = {}
     exclude_newer_overrides: dict[str, MergedExcludeNewer] = {}
     pypi_exclude_newer_overrides: dict[str, MergedExcludeNewer] = {}
 
@@ -115,11 +118,19 @@ def consolidate_devenv(workspace: Workspace) -> ConsolidatedProject:
             platforms = project.platforms
         if project.exclude_newer is not None:
             exclude_newer = project.exclude_newer
-        _update_exclude_newer_overrides(
-            exclude_newer_overrides, project.name, project.exclude_newer_overrides
+        _update_exclude_newer(
+            exclude_newer_exemptions,
+            exclude_newer_overrides,
+            project.name,
+            project.exclude_newer_exemptions,
+            project.exclude_newer_overrides,
         )
-        _update_exclude_newer_overrides(
-            pypi_exclude_newer_overrides, project.name, project.pypi_exclude_newer_overrides
+        _update_exclude_newer(
+            pypi_exclude_newer_exemptions,
+            pypi_exclude_newer_overrides,
+            project.name,
+            project.pypi_exclude_newer_exemptions,
+            project.pypi_exclude_newer_overrides,
         )
 
     # Consolidate root aspects.
@@ -136,6 +147,8 @@ def consolidate_devenv(workspace: Workspace) -> ConsolidatedProject:
         channels=channels,
         platforms=platforms,
         exclude_newer=exclude_newer,
+        exclude_newer_exemptions=exclude_newer_exemptions,
+        pypi_exclude_newer_exemptions=pypi_exclude_newer_exemptions,
         exclude_newer_overrides=exclude_newer_overrides,
         pypi_exclude_newer_overrides=pypi_exclude_newer_overrides,
         dependencies=root_aspect.dependencies,
@@ -147,16 +160,35 @@ def consolidate_devenv(workspace: Workspace) -> ConsolidatedProject:
     )
 
 
-def _update_exclude_newer_overrides(
-    result: dict[str, MergedExcludeNewer], project_name: ProjectName, overrides: Mapping[str, str]
+def _update_exclude_newer(
+    exemptions_result: dict[str, MergedExcludeNewer],
+    overrides_result: dict[str, MergedExcludeNewer],
+    project_name: ProjectName,
+    exemptions: Mapping[str, str],
+    overrides: Mapping[str, str],
 ) -> None:
     """
-    Folds a project's `exclude-newer` overrides into `result`, letting the most-downstream project
-    win for a given package. Unlike dependency specs, overrides are not merged, so `sources` only
-    tracks the project that contributed the winning value, not every project that ever set it.
+    Folds a project's `exclude-newer` exemptions and (deprecated) overrides into the results, letting
+    the most-downstream project win for a given package, whichever of the two forms it uses. Unlike
+    dependency specs, these are not merged, so `sources` only tracks the project that contributed the
+    winning value, not every project that ever set it.
+
+    A zero-duration override, the only kind pixi can still express without its deprecated
+    `[exclude-newer]` table, is turned into a `"*"` exemption.
     """
     for package_name, value in overrides.items():
-        result[package_name] = MergedExcludeNewer(sources=(project_name,), value=value)
+        if _ZERO_DURATION_RE.fullmatch(value):
+            exemptions_result[package_name] = MergedExcludeNewer(sources=(project_name,), value="*")
+            overrides_result.pop(package_name, None)
+        else:
+            overrides_result[package_name] = MergedExcludeNewer(sources=(project_name,), value=value)
+            exemptions_result.pop(package_name, None)
+    for package_name, value in exemptions.items():
+        exemptions_result[package_name] = MergedExcludeNewer(sources=(project_name,), value=value)
+        overrides_result.pop(package_name, None)
+
+
+_ZERO_DURATION_RE = re.compile(r"0+\s*[a-zA-Z]*")
 
 
 @dataclass
@@ -172,6 +204,8 @@ class ConsolidatedProject:
     channels: tuple[str, ...]
     platforms: tuple[str, ...]
     exclude_newer: str | None
+    exclude_newer_exemptions: dict[str, MergedExcludeNewer]
+    pypi_exclude_newer_exemptions: dict[str, MergedExcludeNewer]
     exclude_newer_overrides: dict[str, MergedExcludeNewer]
     pypi_exclude_newer_overrides: dict[str, MergedExcludeNewer]
 
@@ -189,7 +223,7 @@ type Sources = tuple[ProjectName, ...]
 @dataclass(frozen=True)
 class MergedExcludeNewer:
     """
-    A per-package `exclude-newer` override, tracking which projects contributed to it.
+    A per-package `exclude-newer` exemption or override, tracking which projects contributed to it.
 
     The most-downstream project that sets a given package wins.
     """

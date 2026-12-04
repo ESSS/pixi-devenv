@@ -633,3 +633,41 @@ def test_exclude_newer_overrides(
     file_regression.check(
         devenv_tester.pprint_for_regression(project), basename=f"{request.node.name}_overwrite"
     )
+
+
+def test_exclude_newer_exemptions(
+    devenv_tester: DevEnvTester, file_regression: FileRegressionFixture
+) -> None:
+    """Test that exemptions and the deprecated overrides compete per package, the most-downstream
+    project winning whichever of the two forms it uses."""
+    devenv_tester.write_devenv(
+        "bootstrap",
+        """
+        [devenv]
+        exclude-newer = "7d"
+
+        [devenv.exclude-newer-exemptions]
+        deps = "*"
+        openssl = ">=3.5"
+
+        [devenv.exclude-newer-overrides]
+        barril = "1d"
+
+        [devenv.pypi-exclude-newer-exemptions]
+        some-internal-package = "*"
+        """,
+    )
+    a_toml = devenv_tester.write_devenv(
+        "a",
+        """
+        devenv.upstream = ["../bootstrap"]
+
+        [devenv.exclude-newer-exemptions]
+        barril = "*"
+
+        [devenv.exclude-newer-overrides]
+        openssl = "2d"
+        """,
+    )
+    project = consolidate_devenv(Workspace.from_starting_file(a_toml))
+    file_regression.check(devenv_tester.pprint_for_regression(project))

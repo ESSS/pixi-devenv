@@ -150,22 +150,27 @@ Basic information about the project. `channels` and `platforms` are inherited by
 [devenv]
 exclude-newer = "2025-01-01"
 
-[devenv.exclude-newer-overrides]
-deps = "0d"
+[devenv.exclude-newer-exemptions]
+deps = "*"
 
-[devenv.pypi-exclude-newer-overrides]
-some-internal-package = "0d"
+[devenv.pypi-exclude-newer-exemptions]
+some-internal-package = "*"
 ```
 
 Optional date cutoff for the package resolver: excludes conda/PyPI packages newer than the given
 date or duration, e.g. `"7d"` or `"2025-06-01T00:00:00Z"`. Propagates downstream; the most-downstream
 project that sets `exclude-newer` wins.
 
-`exclude-newer-overrides` and `pypi-exclude-newer-overrides` let individual conda/PyPI packages
-override the workspace-wide cutoff, which is useful to whitelist internal packages (such as `deps`
-above) for immediate updates while keeping third-party packages pinned. They are written to the
-`[exclude-newer]` and `[pypi-exclude-newer]` tables in `pixi.toml`. Overrides are merged across the
-workspace; for a given package, the most-downstream project that sets it wins.
+`exclude-newer-exemptions` and `pypi-exclude-newer-exemptions` exempt conda/PyPI releases matching a
+version spec from the cutoff: `"*"` whitelists internal packages (such as `deps` above) for immediate
+updates while keeping third-party packages pinned, and a narrower spec such as `"1.2.3"` lets in only
+releases you vetted. They are written to the `exemptions` of `[workspace.exclude-newer]` and
+`[workspace.pypi-exclude-newer]` in `pixi.toml`. Exemptions are merged across the workspace; for a
+given package, the most-downstream project that sets it wins.
+
+The deprecated `exclude-newer-overrides` and `pypi-exclude-newer-overrides` set a per-package cutoff
+instead. A zero duration such as `"0d"` is written as a `"*"` exemption; any other duration still goes
+to the `[exclude-newer]`/`[pypi-exclude-newer]` tables, which pixi deprecated in favor of exemptions.
 
 
 ```toml

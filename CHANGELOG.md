@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## UNRELEASED
+
+* Added `[devenv.exclude-newer-exemptions]` and `[devenv.pypi-exclude-newer-exemptions]` tables, written to the `exemptions` of `[workspace.exclude-newer]` and `[workspace.pypi-exclude-newer]` in the generated `pixi.toml`.
+* `[devenv.exclude-newer-overrides]` and `[devenv.pypi-exclude-newer-overrides]` are deprecated: zero-duration overrides (`"0d"`) are now written as `"*"` exemptions, getting rid of pixi's warning about the deprecated top-level `[exclude-newer]` table.
+
 ## 1.1.0
 
 *2026-09-22*

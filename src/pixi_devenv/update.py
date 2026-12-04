@@ -91,11 +91,34 @@ def _update_workspace_fields(doc: tomlkit.TOMLDocument, consolidated: Consolidat
     doc["workspace"]["platforms"] = consolidated.platforms  # type:ignore[index]
     doc["workspace"]["platforms"].comment(_MANAGED_COMMENT)  # type:ignore[index, union-attr]
 
-    if consolidated.exclude_newer is not None:
-        doc["workspace"]["exclude-newer"] = consolidated.exclude_newer  # type:ignore[index]
-        doc["workspace"]["exclude-newer"].comment(_MANAGED_COMMENT)  # type:ignore[index, union-attr]
+    workspace = doc["workspace"]
+    assert isinstance(workspace, Table)
+    exemptions_tables: list[Table] = []
+
+    if consolidated.exclude_newer_exemptions:
+        table = _make_table()
+        if consolidated.exclude_newer is not None:
+            table["cutoff"] = consolidated.exclude_newer
+        exemptions_tables.append(_create_exclude_newer_table(consolidated.exclude_newer_exemptions))
+        table["exemptions"] = exemptions_tables[-1]
+        workspace["exclude-newer"] = table
+    elif consolidated.exclude_newer is not None:
+        workspace["exclude-newer"] = consolidated.exclude_newer
+        workspace["exclude-newer"].comment(_MANAGED_COMMENT)
     else:
-        doc["workspace"].pop("exclude-newer", None)  # type:ignore[union-attr]
+        workspace.pop("exclude-newer", None)
+
+    if consolidated.pypi_exclude_newer_exemptions:
+        table = _make_table()
+        exemptions_tables.append(_create_exclude_newer_table(consolidated.pypi_exclude_newer_exemptions))
+        table["exemptions"] = exemptions_tables[-1]
+        workspace["pypi-exclude-newer"] = table
+    else:
+        workspace.pop("pypi-exclude-newer", None)
+
+    if exemptions_tables:
+        # Otherwise glued to the table following `[workspace]`.
+        exemptions_tables[-1].add(tomlkit.nl())
 
 
 def _get_project_or_feature_tables(
@@ -251,14 +274,15 @@ def _create_dependencies_table(deps: Mapping[str, MergedSpec]) -> Table | None:
     return result
 
 
-def _create_exclude_newer_table(overrides: Mapping[str, MergedExcludeNewer]) -> Table:
+def _create_exclude_newer_table(packages: Mapping[str, MergedExcludeNewer]) -> Table:
     """
-    Renders a per-package `exclude-newer` override table (`[exclude-newer]` or `[pypi-exclude-newer]`).
+    Renders a per-package `exclude-newer` table: the `exemptions` of `[workspace.exclude-newer]` or
+    `[workspace.pypi-exclude-newer]`, or the deprecated `[exclude-newer]`/`[pypi-exclude-newer]`.
     """
     result = tomlkit.table()
     result.comment(_MANAGED_COMMENT)
 
-    for name, merged in overrides.items():
+    for name, merged in packages.items():
         result.add(name, merged.value)
         result[name].comment(f"From: {', '.join(merged.sources)}")
 

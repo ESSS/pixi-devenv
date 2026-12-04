@@ -134,6 +134,51 @@ def test_exclude_newer_overrides_update(
     file_regression.check(pixi.read_text(encoding="UTF-8"))
 
 
+def test_exclude_newer_exemptions_update(
+    devenv_tester: DevEnvTester, file_regression: FileRegressionFixture
+) -> None:
+    """Test that exemptions turn the workspace `exclude-newer` into a table, replacing a stale scalar
+    in place, while a non-zero override still lands in the deprecated `[exclude-newer]` table."""
+    devenv_tester.write_devenv(
+        "bootstrap",
+        """
+        [devenv]
+        channels = ["conda-forge"]
+        platforms = ["linux-64"]
+        exclude-newer = "7d"
+
+        [devenv.exclude-newer-exemptions]
+        deps = "*"
+
+        [devenv.exclude-newer-overrides]
+        openssl = "1d"
+        """,
+    )
+    devenv_tester.write_devenv(
+        "a",
+        """
+        devenv.upstream = ["../bootstrap"]
+        """,
+    )
+
+    pixi = devenv_tester.write_pixi(
+        "a",
+        dedent("""
+        [workspace]
+        name = "some project"
+        channels = ["conda-forge"]
+        platforms = ["linux-64"]
+        exclude-newer = "2025-01-01" # Managed by devenv
+
+        [environments]
+        default = []
+        """),
+    )
+
+    update_pixi_config(pixi.parent)
+    file_regression.check(pixi.read_text(encoding="UTF-8"))
+
+
 def test_exclude_newer_update(devenv_tester: DevEnvTester, file_regression: FileRegressionFixture) -> None:
     """Test that exclude-newer is written to the workspace section of pixi.toml."""
     devenv_tester.write_devenv(

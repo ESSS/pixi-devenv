@@ -262,9 +262,21 @@ class Project:
     # this value wins.
     exclude_newer: str | None = serde.field(rename="exclude-newer", default=None)
 
-    # Per conda package overrides for `exclude_newer`, e.g. to whitelist internal packages for
-    # immediate updates. Merged across the workspace; the most-downstream project that sets a given
-    # package wins.
+    # Per conda package version specs exempted from `exclude_newer`, e.g. `"*"` to whitelist internal
+    # packages for immediate updates. Merged across the workspace; the most-downstream project that
+    # sets a given package wins.
+    exclude_newer_exemptions: dict[str, str] = serde.field(
+        rename="exclude-newer-exemptions", default_factory=dict
+    )
+
+    # Same as `exclude_newer_exemptions`, but for PyPI packages.
+    pypi_exclude_newer_exemptions: dict[str, str] = serde.field(
+        rename="pypi-exclude-newer-exemptions", default_factory=dict
+    )
+
+    # Deprecated per conda package cutoffs for `exclude_newer`, superseded by
+    # `exclude_newer_exemptions`: a zero duration (`"0d"`) becomes a `"*"` exemption, as pixi
+    # deprecated per-package cutoffs.
     exclude_newer_overrides: dict[str, str] = serde.field(
         rename="exclude-newer-overrides", default_factory=dict
     )
