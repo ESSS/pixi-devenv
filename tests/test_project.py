@@ -33,12 +33,6 @@ def test_parse_complete_case(devenv_tester: DevEnvTester, file_regression: FileR
     [devenv.constraints]
     qt = ">=5.15"
 
-    [devenv.exclude-newer-overrides]
-    deps = "0d"
-
-    [devenv.pypi-exclude-newer-overrides]
-    some-internal-package = "0d"
-
     [devenv.target.win.dependencies]
     pywin32 = ">=3.20"
     
@@ -86,3 +80,19 @@ def test_environment_error(devenv_tester: DevEnvTester) -> None:
     toml = devenv_tester.write_devenv("gui", contents)
     with pytest.raises(DevEnvError):
         Project.from_file(toml)
+
+
+@pytest.mark.parametrize("key", ["exclude-newer", "pypi-exclude-newer"])
+def test_exclude_newer_overrides_error(devenv_tester: DevEnvTester, key: str) -> None:
+    """The per-package cutoffs of pixi-devenv 1.1 are rejected rather than silently ignored."""
+    contents = f"""
+    [devenv.{key}-overrides]
+    deps = "0d"
+    """
+    toml = devenv_tester.write_devenv("gui", contents)
+    with pytest.raises(DevEnvError) as excinfo:
+        Project.from_file(toml)
+    message = str(excinfo.value)
+    assert str(toml) in message
+    assert f"devenv.{key}-overrides is no longer supported" in message
+    assert f"use devenv.{key}-exemptions instead" in message

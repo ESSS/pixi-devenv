@@ -57,14 +57,9 @@ def _update_pixi_contents(contents: str, consolidated: ConsolidatedProject) -> s
     for name, table in tables.items():
         doc[name] = table
 
-    if exclude_newer_table := _create_exclude_newer_table(consolidated.exclude_newer_overrides):
-        doc["exclude-newer"] = exclude_newer_table
-    else:
-        doc.pop("exclude-newer", None)
-    if pypi_exclude_newer_table := _create_exclude_newer_table(consolidated.pypi_exclude_newer_overrides):
-        doc["pypi-exclude-newer"] = pypi_exclude_newer_table
-    else:
-        doc.pop("pypi-exclude-newer", None)
+    # Written by pixi-devenv 1.1, deprecated by pixi in favor of the exemptions of `[workspace]`.
+    doc.pop("exclude-newer", None)
+    doc.pop("pypi-exclude-newer", None)
 
     features_table = _make_table()
     for feature_name, feature in consolidated.feature.items():
@@ -82,6 +77,12 @@ _MANAGED_COMMENT = "Managed by devenv"
 
 
 def _update_workspace_fields(doc: tomlkit.TOMLDocument, consolidated: ConsolidatedProject) -> None:
+    """
+    Writes the `[workspace]` fields managed by devenv.
+
+    `exclude-newer` stays a scalar unless there are exemptions, which need pixi's table form (`cutoff` plus
+    `exemptions`).
+    """
     doc["workspace"]["name"] = consolidated.name  # type:ignore[index]
     doc["workspace"]["name"].comment(_MANAGED_COMMENT)  # type:ignore[index, union-attr]
 
@@ -93,6 +94,9 @@ def _update_workspace_fields(doc: tomlkit.TOMLDocument, consolidated: Consolidat
 
     workspace = doc["workspace"]
     assert isinstance(workspace, Table)
+    # Re-added rather than replaced in place, which would keep the layout of the previous value.
+    workspace.pop("exclude-newer", None)
+    workspace.pop("pypi-exclude-newer", None)
     exemptions_tables: list[Table] = []
 
     if consolidated.exclude_newer_exemptions:
@@ -105,16 +109,12 @@ def _update_workspace_fields(doc: tomlkit.TOMLDocument, consolidated: Consolidat
     elif consolidated.exclude_newer is not None:
         workspace["exclude-newer"] = consolidated.exclude_newer
         workspace["exclude-newer"].comment(_MANAGED_COMMENT)
-    else:
-        workspace.pop("exclude-newer", None)
 
     if consolidated.pypi_exclude_newer_exemptions:
         table = _make_table()
         exemptions_tables.append(_create_exclude_newer_table(consolidated.pypi_exclude_newer_exemptions))
         table["exemptions"] = exemptions_tables[-1]
         workspace["pypi-exclude-newer"] = table
-    else:
-        workspace.pop("pypi-exclude-newer", None)
 
     if exemptions_tables:
         # Otherwise glued to the table following `[workspace]`.
@@ -276,8 +276,7 @@ def _create_dependencies_table(deps: Mapping[str, MergedSpec]) -> Table | None:
 
 def _create_exclude_newer_table(packages: Mapping[str, MergedExcludeNewer]) -> Table:
     """
-    Renders a per-package `exclude-newer` table: the `exemptions` of `[workspace.exclude-newer]` or
-    `[workspace.pypi-exclude-newer]`, or the deprecated `[exclude-newer]`/`[pypi-exclude-newer]`.
+    Renders the `exemptions` of `[workspace.exclude-newer]` or `[workspace.pypi-exclude-newer]`.
     """
     result = tomlkit.table()
     result.comment(_MANAGED_COMMENT)

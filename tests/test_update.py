@@ -93,52 +93,11 @@ def test_basic_update(devenv_tester: DevEnvTester, file_regression: FileRegressi
     file_regression.check(pixi.read_text(encoding="UTF-8"))
 
 
-def test_exclude_newer_overrides_update(
-    devenv_tester: DevEnvTester, file_regression: FileRegressionFixture
-) -> None:
-    """Test that per-package exclude-newer overrides are written to the root [exclude-newer] and
-    [pypi-exclude-newer] tables of pixi.toml."""
-    devenv_tester.write_devenv(
-        "bootstrap",
-        """
-        [devenv]
-        channels = ["conda-forge"]
-        platforms = ["linux-64"]
-        exclude-newer = "2025-01-01"
-
-        [devenv.exclude-newer-overrides]
-        deps = "0d"
-
-        [devenv.pypi-exclude-newer-overrides]
-        some-internal-package = "0d"
-        """,
-    )
-    devenv_tester.write_devenv(
-        "a",
-        """
-        devenv.upstream = ["../bootstrap"]
-        """,
-    )
-
-    pixi = devenv_tester.write_pixi(
-        "a",
-        dedent("""
-        [workspace]
-        name = "some project"
-        channels = ["conda-forge"]
-        platforms = ["linux-64"]
-        """),
-    )
-
-    update_pixi_config(pixi.parent)
-    file_regression.check(pixi.read_text(encoding="UTF-8"))
-
-
 def test_exclude_newer_exemptions_update(
     devenv_tester: DevEnvTester, file_regression: FileRegressionFixture
 ) -> None:
     """Test that exemptions turn the workspace `exclude-newer` into a table, replacing a stale scalar
-    in place, while a non-zero override still lands in the deprecated `[exclude-newer]` table."""
+    in place."""
     devenv_tester.write_devenv(
         "bootstrap",
         """
@@ -150,8 +109,8 @@ def test_exclude_newer_exemptions_update(
         [devenv.exclude-newer-exemptions]
         deps = "*"
 
-        [devenv.exclude-newer-overrides]
-        openssl = "1d"
+        [devenv.pypi-exclude-newer-exemptions]
+        some-internal-package = "*"
         """,
     )
     devenv_tester.write_devenv(
@@ -175,6 +134,51 @@ def test_exclude_newer_exemptions_update(
         """),
     )
 
+    update_pixi_config(pixi.parent)
+    file_regression.check(pixi.read_text(encoding="UTF-8"))
+
+
+def test_exclude_newer_exemptions_removed_update(
+    devenv_tester: DevEnvTester, file_regression: FileRegressionFixture
+) -> None:
+    """Test that once the exemptions are gone, `exclude-newer` goes back to a scalar laid out like the
+    other managed fields, and `[workspace.pypi-exclude-newer]` is removed."""
+    devenv_tester.write_devenv(
+        "a",
+        """
+        [devenv]
+        channels = ["conda-forge"]
+        platforms = ["linux-64"]
+        exclude-newer = "7d"
+
+        [devenv.exclude-newer-exemptions]
+        deps = "*"
+
+        [devenv.pypi-exclude-newer-exemptions]
+        some-internal-package = "*"
+        """,
+    )
+    pixi = devenv_tester.write_pixi(
+        "a",
+        dedent("""
+        [workspace]
+        name = "some project"
+
+        [environments]
+        default = []
+        """),
+    )
+    update_pixi_config(pixi.parent)
+
+    devenv_tester.write_devenv(
+        "a",
+        """
+        [devenv]
+        channels = ["conda-forge"]
+        platforms = ["linux-64"]
+        exclude-newer = "7d"
+        """,
+    )
     update_pixi_config(pixi.parent)
     file_regression.check(pixi.read_text(encoding="UTF-8"))
 
@@ -214,11 +218,12 @@ def test_exclude_newer_update(devenv_tester: DevEnvTester, file_regression: File
     file_regression.check(pixi.read_text(encoding="UTF-8"))
 
 
-def test_exclude_newer_overrides_removed_on_update(
+def test_deprecated_exclude_newer_tables_removed_on_update(
     devenv_tester: DevEnvTester, file_regression: FileRegressionFixture
 ) -> None:
-    """Test that a stale `exclude-newer` field and `[exclude-newer]`/`[pypi-exclude-newer]` tables
-    are removed from `pixi.toml` once they are no longer set in `pixi.devenv.toml`."""
+    """Test that a stale `exclude-newer` field is removed from `pixi.toml` once it is no longer set in
+    `pixi.devenv.toml`, along with the deprecated `[exclude-newer]`/`[pypi-exclude-newer]` tables written
+    by pixi-devenv 1.1."""
     devenv_tester.write_devenv(
         "bootstrap",
         """

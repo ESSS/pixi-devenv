@@ -10,8 +10,8 @@ cutoff = "7d"
 [workspace.exclude-newer.exemptions] # Managed by devenv
 deps = "*" # From: bootstrap
 
+[workspace.pypi-exclude-newer.exemptions] # Managed by devenv
+some-internal-package = "*" # From: bootstrap
+
 [environments]
 default = []
-
-[exclude-newer] # Managed by devenv
-openssl = "1d" # From: bootstrap

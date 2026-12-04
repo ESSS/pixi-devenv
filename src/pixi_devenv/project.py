@@ -274,16 +274,13 @@ class Project:
         rename="pypi-exclude-newer-exemptions", default_factory=dict
     )
 
-    # Deprecated per conda package cutoffs for `exclude_newer`, superseded by
-    # `exclude_newer_exemptions`: a zero duration (`"0d"`) becomes a `"*"` exemption, as pixi
-    # deprecated per-package cutoffs.
-    exclude_newer_overrides: dict[str, str] = serde.field(
-        rename="exclude-newer-overrides", default_factory=dict
+    # The per-package cutoffs of pixi-devenv 1.1, which mirrored a pixi table pixi has since deprecated:
+    # they exist only to raise an error pointing to the exemptions instead.
+    exclude_newer_overrides: dict[str, str] | None = serde.field(
+        rename="exclude-newer-overrides", default=None
     )
-
-    # Same as `exclude_newer_overrides`, but for PyPI packages.
-    pypi_exclude_newer_overrides: dict[str, str] = serde.field(
-        rename="pypi-exclude-newer-overrides", default_factory=dict
+    pypi_exclude_newer_overrides: dict[str, str] | None = serde.field(
+        rename="pypi-exclude-newer-overrides", default=None
     )
 
     # List of upstream projects.
@@ -332,6 +329,16 @@ class Project:
             raise DevEnvError(
                 f"In file {devenv_file}:\ndevenv.environments table should not be defined in pixi.devenv.toml, define directly in pixi.toml."
             )
+        for overrides, key in [
+            (root.devenv.exclude_newer_overrides, "exclude-newer"),
+            (root.devenv.pypi_exclude_newer_overrides, "pypi-exclude-newer"),
+        ]:
+            if overrides is not None:
+                raise DevEnvError(
+                    f"In file {devenv_file}:\n"
+                    f"devenv.{key}-overrides is no longer supported, as pixi deprecated per-package cutoffs: "
+                    f'use devenv.{key}-exemptions instead, e.g. `deps = "*"` in place of `deps = "0d"`.'
+                )
         root.devenv.filename = devenv_file.absolute()
         root.devenv._name = ProjectName(devenv_file.parent.name)
         return root.devenv
