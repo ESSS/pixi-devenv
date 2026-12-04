@@ -105,8 +105,8 @@ def consolidate_devenv(workspace: Workspace) -> ConsolidatedProject:
     channels: tuple[str, ...] = ()
     platforms: tuple[str, ...] = ()
     exclude_newer: str | None = None
-    exclude_newer_exemptions: dict[str, MergedExcludeNewer] = {}
-    pypi_exclude_newer_exemptions: dict[str, MergedExcludeNewer] = {}
+    exclude_newer_exemptions: dict[str, MergedExemption] = {}
+    pypi_exclude_newer_exemptions: dict[str, MergedExemption] = {}
 
     for project in workspace.iter_downstream():
         if project.channels:
@@ -148,7 +148,7 @@ def consolidate_devenv(workspace: Workspace) -> ConsolidatedProject:
 
 
 def _update_exclude_newer_exemptions(
-    result: dict[str, MergedExcludeNewer], project_name: ProjectName, exemptions: Mapping[str, str]
+    result: dict[str, MergedExemption], project_name: ProjectName, exemptions: Mapping[str, str]
 ) -> None:
     """
     Folds a project's `exclude-newer` exemptions into `result`, letting the most-downstream project
@@ -156,7 +156,7 @@ def _update_exclude_newer_exemptions(
     tracks the project that contributed the winning value, not every project that ever set it.
     """
     for package_name, value in exemptions.items():
-        result[package_name] = MergedExcludeNewer(sources=(project_name,), value=value)
+        result[package_name] = MergedExemption(sources=(project_name,), value=value)
 
 
 @dataclass
@@ -172,8 +172,8 @@ class ConsolidatedProject:
     channels: tuple[str, ...]
     platforms: tuple[str, ...]
     exclude_newer: str | None
-    exclude_newer_exemptions: dict[str, MergedExcludeNewer]
-    pypi_exclude_newer_exemptions: dict[str, MergedExcludeNewer]
+    exclude_newer_exemptions: dict[str, MergedExemption]
+    pypi_exclude_newer_exemptions: dict[str, MergedExemption]
 
     dependencies: dict[str, MergedSpec]
     pypi_dependencies: dict[str, MergedSpec]
@@ -187,7 +187,7 @@ type Sources = tuple[ProjectName, ...]
 
 
 @dataclass(frozen=True)
-class MergedExcludeNewer:
+class MergedExemption:
     """
     A per-package `exclude-newer` exemption, tracking the project that set it.
 

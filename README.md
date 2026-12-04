@@ -166,11 +166,13 @@ version spec from the cutoff: `"*"` whitelists internal packages (such as `deps`
 updates while keeping third-party packages pinned. Conda exemptions also take narrower specs such as
 `"==1.2.3"`, while PyPI ones only take `"*"`. They are written to the `exemptions` of
 `[workspace.exclude-newer]` and `[workspace.pypi-exclude-newer]` in `pixi.toml`, which requires
-pixi >= 0.84. Exemptions are merged across the workspace; for a given package, the most-downstream
+pixi >= 0.84. Conda exemptions require `exclude-newer` to be set, while a PyPI cutoff set directly in
+`pixi.toml` is kept. Exemptions are merged across the workspace; for a given package, the most-downstream
 project that sets it wins.
 
 The `exclude-newer-overrides` and `pypi-exclude-newer-overrides` of pixi-devenv 1.1 are no longer
-supported, as pixi deprecated per-package cutoffs: replace a `"0d"` override with a `"*"` exemption.
+supported, as pixi deprecated per-package cutoffs: replace a `"0d"` override with a `"*"` exemption. Other
+durations have no equivalent: constrain the dependency instead.
 
 
 ```toml

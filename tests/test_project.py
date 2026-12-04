@@ -94,5 +94,5 @@ def test_exclude_newer_overrides_error(devenv_tester: DevEnvTester, key: str) ->
         Project.from_file(toml)
     message = str(excinfo.value)
     assert str(toml) in message
-    assert f"devenv.{key}-overrides is no longer supported" in message
+    assert f"devenv.{key}-overrides (deps) is no longer supported" in message
     assert f"use devenv.{key}-exemptions instead" in message
