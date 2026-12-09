@@ -262,16 +262,25 @@ class Project:
     # this value wins.
     exclude_newer: str | None = serde.field(rename="exclude-newer", default=None)
 
-    # Per conda package overrides for `exclude_newer`, e.g. to whitelist internal packages for
-    # immediate updates. Merged across the workspace; the most-downstream project that sets a given
-    # package wins.
-    exclude_newer_overrides: dict[str, str] = serde.field(
-        rename="exclude-newer-overrides", default_factory=dict
+    # Per conda package version specs exempted from `exclude_newer`, e.g. `"*"` to whitelist internal
+    # packages for immediate updates. Merged across the workspace; the most-downstream project that
+    # sets a given package wins.
+    exclude_newer_exemptions: dict[str, str] = serde.field(
+        rename="exclude-newer-exemptions", default_factory=dict
     )
 
-    # Same as `exclude_newer_overrides`, but for PyPI packages.
-    pypi_exclude_newer_overrides: dict[str, str] = serde.field(
-        rename="pypi-exclude-newer-overrides", default_factory=dict
+    # Same as `exclude_newer_exemptions`, but for PyPI packages.
+    pypi_exclude_newer_exemptions: dict[str, str] = serde.field(
+        rename="pypi-exclude-newer-exemptions", default_factory=dict
+    )
+
+    # Removed in favor of the exemptions, as pixi 0.84 deprecated per-package cutoffs: kept only to raise
+    # an error.
+    exclude_newer_overrides: dict[str, str] | None = serde.field(
+        rename="exclude-newer-overrides", default=None
+    )
+    pypi_exclude_newer_overrides: dict[str, str] | None = serde.field(
+        rename="pypi-exclude-newer-overrides", default=None
     )
 
     # List of upstream projects.
@@ -320,6 +329,18 @@ class Project:
             raise DevEnvError(
                 f"In file {devenv_file}:\ndevenv.environments table should not be defined in pixi.devenv.toml, define directly in pixi.toml."
             )
+        for overrides, key in [
+            (root.devenv.exclude_newer_overrides, "exclude-newer"),
+            (root.devenv.pypi_exclude_newer_overrides, "pypi-exclude-newer"),
+        ]:
+            if overrides is not None:
+                raise DevEnvError(
+                    f"In file {devenv_file}:\n"
+                    f"devenv.{key}-overrides ({', '.join(overrides)}) is no longer supported, as pixi 0.84 "
+                    f"deprecated per-package cutoffs: use devenv.{key}-exemptions instead, e.g. "
+                    f'`deps = "*"` in place of `deps = "0d"`. Other durations have no equivalent: constrain the '
+                    "dependency instead."
+                )
         root.devenv.filename = devenv_file.absolute()
         root.devenv._name = ProjectName(devenv_file.parent.name)
         return root.devenv

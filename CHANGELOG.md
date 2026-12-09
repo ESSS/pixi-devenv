@@ -1,5 +1,38 @@
 # CHANGELOG
 
+## UNRELEASED
+
+* Added `[devenv.exclude-newer-exemptions]` and `[devenv.pypi-exclude-newer-exemptions]` tables, written to the `exemptions` of `[workspace.exclude-newer]` and `[workspace.pypi-exclude-newer]` in the generated `pixi.toml`, which then requires pixi >= 0.84.
+* **Breaking:** `[devenv.exclude-newer-overrides]` and `[devenv.pypi-exclude-newer-overrides]` are no longer supported and now raise an error, as pixi 0.84 deprecated the top-level `[exclude-newer]` and `[pypi-exclude-newer]` tables they were written to (warning on every environment activation). `pixi-devenv update` removes those tables from `pixi.toml`.
+
+  To port, in every `pixi.devenv.toml`:
+
+  1. Rename `[devenv.exclude-newer-overrides]` to `[devenv.exclude-newer-exemptions]`, and `[devenv.pypi-exclude-newer-overrides]` to `[devenv.pypi-exclude-newer-exemptions]`.
+  2. Replace each `"0d"` value with `"*"`.
+  3. Remove entries with any other duration (e.g. `"3d"`), which exemptions cannot express: constrain the dependency's version instead, if needed.
+  4. Make sure `[devenv] exclude-newer` is set in the project or upstream, as conda exemptions require a cutoff.
+  5. Run `pixi-devenv update` with pixi >= 0.84.
+
+  Before:
+
+  ```toml
+  [devenv.exclude-newer-overrides]
+  deps = "0d"
+
+  [devenv.pypi-exclude-newer-overrides]
+  some-internal-package = "0d"
+  ```
+
+  After:
+
+  ```toml
+  [devenv.exclude-newer-exemptions]
+  deps = "*"
+
+  [devenv.pypi-exclude-newer-exemptions]
+  some-internal-package = "*"
+  ```
+
 ## 1.1.0
 
 *2026-09-22*
