@@ -121,18 +121,20 @@ def test_example(file_regression):
 - Subsequent runs compare against baseline
 - Used extensively in `test_consolidate.py` and `test_update.py`
 
+## Changelog and Documentation
+
+Every user-facing change adds an entry under `## UNRELEASED` in `CHANGELOG.md` (create the section if
+missing), and updates the `README.md` if it changes the `pixi.devenv.toml` schema or the generated
+`pixi.toml`.
+
+- Mark breaking changes with `**Breaking:**`, and include step-by-step porting instructions with a
+  before/after example.
+- When the generated `pixi.toml` relies on a feature of a newer pixi, state the minimum pixi version
+  in both the `CHANGELOG.md` entry and the `README.md`.
+
 ## Release Process
 
-Releases are published to conda-forge, NOT PyPI.
-
-1. Create branch `release-X.Y.Z`
-2. Update version in `pyproject.toml`
-3. Update `CHANGELOG.md`
-4. Run `uv lock` to update lock file
-5. Open PR, get approval
-6. Create GitHub release using `release-X.Y.Z` branch
-7. Merge PR (**do not squash**)
-8. conda-forge bot will auto-create feedstock PR
+Follow [RELEASING.md](RELEASING.md). Releases are published to conda-forge, NOT PyPI.
 
 ## Code Style
 
